@@ -263,14 +263,16 @@ const slug = generarSlug(title);
     const plantilla = await fetch("series.html").then(r => r.text());
 
 const playlistJSONSafe = JSON.stringify(playlist, null, 2)
-  .replace(/\\/g, "\\\\")
-  .replace(/`/g, "\\`")
-  .replace(/\$\{/g, "\\${")
-  .replace(/<\/script>/gi, "<\\/script>");
+  .replace(/</g, '\\u003c');
 
 const plantillaConPlaylist = plantilla.replace('{{playlist}}', playlistJSONSafe);
 
-const htmlFinal = plantillaConPlaylist.replace(
+const htmlLimpio = plantillaConPlaylist.replace(
+  /<!-- Code injected by live-server -->[\s\S]*?<\/script>\s*/i,
+  ''
+);
+
+const htmlFinal = htmlLimpio.replace(
   /<div class="suggested-grid">([\s\S]*?)<\/div>/,
   `<div class="suggested-grid">\n${sugerenciasHTML}\n</div>`
 );

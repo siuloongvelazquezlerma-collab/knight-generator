@@ -496,6 +496,7 @@ const seriesId = "supernatural-1622";
 window.seriesId = seriesId;
 
 // --- PLAYLIST ---
+// --- PLAYLIST ---
 window.playlist = [
   {
     "season": "Temporada 1",
@@ -3954,7 +3955,7 @@ window.playlist = [
         }
       },
       {
-        "title": "E19: Proyecto clima",
+        "title": "E19: Proyecto \"clima\"",
         "meta": "NR · 43m · 2005",
         "thumbnail": "https://image.tmdb.org/t/p/w300/xabLZiDXLQ2wKZdbPhdjhXmaQyr.jpg",
         "videos": {
@@ -3962,7 +3963,7 @@ window.playlist = [
           "sub": ""
         },
         "downloadUrl": "",
-        "episodeCode": "T10 E19: Proyecto clima",
+        "episodeCode": "T10 E19: Proyecto \"clima\"",
         "hiddenCode": "T10 E19",
         "intro": {
           "start": 0,
@@ -5805,6 +5806,8 @@ window.playlist = [
     ]
   }
 ];
+
+
     // 🔧 Ajusta automáticamente los episodios para que tengan videoUrl inicial
 (function() {
   const preferred = localStorage.getItem('preferredLang') || 'latino';
@@ -5821,21 +5824,15 @@ window.playlist = [
   console.log('[playlist] Normalizada con idioma preferido:', preferred);
 })();
 
+
 </script>
-<script src="../suggestions-library.js"></script>
-<script src="../suggested-content.js"></script>
 <script src="../player-series.js"></script>
 <script type="module" src="../player-series-module.js"></script>
 <script src="../wakelock.js"></script>
 <script src="../nav.js"></script>
 
-<script>
-  // cuando arranque el player
-  WakeLockManager.enable();
 
-  // cuando cierres el player
-  WakeLockManager.disable();
-</script>
-
+<script src="/ads.js" defer></script>
+<script src="/ads.js" defer></script>
 </body>
 </html>
