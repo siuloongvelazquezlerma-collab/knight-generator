@@ -150,7 +150,7 @@
   
   @media (min-width: 1200px) {
     .cover-content img.logo {
-      margin-top: 350px;
+      margin-top: 300px;
       width: 320px;
       margin-bottom: 0px;
     }
@@ -160,9 +160,10 @@
 
     </style>
 </head>
-<body oncontextmenu="return false" ondragstart="return false" onselectstart="return false">
-  <div id="loader" class="loader"></div>
-  <div class="overlay-loader-page"></div>
+<body class="page-loading"
+      oncontextmenu="return false"
+      ondragstart="return false"
+      onselectstart="return false">
   <div class="custom-top-bar">
     <button onclick="window.history.back()">
       <span class="material-icons">arrow_back</span>
@@ -356,7 +357,24 @@
   <div class="controls" id="controls">
     <div class="top-bar">
       <div class="icon-btn material-icons" onclick="goBack()">chevron_left</div>
-      <div style="display: flex; gap: 15px;">
+  
+      <div style="display: flex; gap: 15px; align-items: center;">
+        <!-- 🌐 Botón de idioma con mini menú -->
+       <!-- <div class="icon-btn" id="langBtnWrapper" style="position:relative; display:flex; align-items:center; gap:5px;">
+          <span class="material-icons" id="langIcon">chat</span>
+  
+          <div id="langMenu" class="lang-menu">
+            <div class="lang-option" data-lang="latino">
+              <span class="check"></span> Latino
+            </div>
+            <div class="lang-option" data-lang="sub">
+              <span class="check"></span> Inglés (Subtítulos)
+            </div>
+            <button id="langConfirmBtn">Listo</button>
+          </div>
+        </div>-->
+        <!-- 🌐 Fin menú de idioma -->
+  
         <div class="icon-btn material-icons" onclick="castCurrentVideo()">cast</div>
         <div class="icon-btn material-icons" onclick="toggleAspectRatio()">aspect_ratio</div>
       </div>
@@ -432,8 +450,22 @@ const seriesId = "{{seriesId}}";
 window.seriesId = seriesId;
 
 // --- PLAYLIST ---
-const playlist = JSON.parse(`{{playlist}}`);
-    console.log(playlist);
+window.playlist  = JSON.parse(`{{playlist}}`);
+    // 🔧 Ajusta automáticamente los episodios para que tengan videoUrl inicial
+(function() {
+  const preferred = localStorage.getItem('preferredLang') || 'latino';
+
+  window.playlist.forEach(season => {
+    season.episodes.forEach(ep => {
+      // Si no tiene videoUrl pero sí videos, crea uno usando el idioma preferido
+      if (!ep.videoUrl && ep.videos) {
+        ep.videoUrl = ep.videos[preferred] || ep.videos.latino || ep.videos.sub;
+      }
+    });
+  });
+
+  console.log('[playlist] Normalizada con idioma preferido:', preferred);
+})();
 
 </script>
 <script src="../suggestions-library.js"></script>

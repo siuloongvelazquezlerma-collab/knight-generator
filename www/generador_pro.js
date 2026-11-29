@@ -148,7 +148,10 @@ async function generar() {
         title,
         meta: `${edad} · ${duracion} · ${anio}`,
         thumbnail,
-        videoUrl: "",
+        videos: {
+          latino: "",
+          sub: ""
+        },
         downloadUrl: "",
         episodeCode,
         hiddenCode,
