@@ -63,6 +63,16 @@
 
     </button>
 
+        <button
+            type="button"
+            class="generator-tab"
+            data-tab="json"
+            onclick="cambiarGenerador('json')">
+
+            🧾 JSON Películas / Series
+
+        </button>
+
     </div>
 
 </div>
@@ -1156,6 +1166,95 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
 
 </div>
 
+
+</div>
+
+<!-- =========================================================
+     GENERADOR JSON DE PELÍCULAS Y SERIES (NUEVO / INDEPENDIENTE)
+========================================================= -->
+
+<div
+    id="generador-json"
+    class="generator-section max-w-6xl mx-auto panel mt-8 space-y-5 hidden">
+
+    <div>
+        <h2 class="text-2xl font-bold">Generador JSON de Películas y Series</h2>
+        <p class="text-sm text-slate-400 mt-1">
+            Busca por nombre en TMDB, selecciona el resultado y genera el objeto JSON.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-[180px_1fr_auto] gap-3">
+        <select
+            id="jsonTipo"
+            class="p-3 rounded bg-slate-800 border border-slate-600 text-slate-100">
+            <option value="movie">🎬 Película</option>
+            <option value="tv">📺 Serie</option>
+        </select>
+
+        <input
+            type="text"
+            id="jsonBusqueda"
+            placeholder="Escribe el nombre de la película o serie..."
+            class="p-3 rounded bg-slate-800 border border-slate-600 text-slate-100 placeholder-zinc-400"
+            onkeydown="if(event.key==='Enter'){event.preventDefault(); buscarJSON();}">
+
+        <button
+            type="button"
+            onclick="buscarJSON()"
+            class="bg-blue-700 hover:bg-blue-600 transition px-6 py-3 rounded-lg font-semibold">
+            Buscar en TMDB
+        </button>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] gap-3 items-center">
+        <label for="jsonCarpeta" class="text-sm text-slate-300 font-semibold">Carpeta donde se guardará el contenido</label>
+        <select id="jsonCarpeta" class="p-3 rounded bg-slate-800 border border-slate-600 text-slate-100">
+            <option value="auto">Automática (peliculas / series)</option>
+            <option value="Disney">Disney</option>
+            <option value="Anime">Anime</option>
+            <option value="DC">DC</option>
+            <option value="Marvel">Marvel</option>
+            <option value="Star-Wars">Star Wars</option>
+            <option value="Doramas">Doramas</option>
+            <option value="Animacion">Animación</option>
+        </select>
+    </div>
+
+    <p id="jsonEstado" class="text-sm text-slate-400" aria-live="polite"></p>
+
+    <div id="jsonSeleccion" class="hidden space-y-4 border-t border-slate-700 pt-5">
+        <h3 class="text-xl font-bold">Contenido seleccionado</h3>
+
+        <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-4 items-start">
+            <div>
+                <img id="jsonImagen" class="w-full aspect-video object-cover rounded-xl bg-slate-900 border border-slate-700" alt="Imagen horizontal del contenido">
+            </div>
+            <div class="space-y-2">
+                <p id="jsonTitulo" class="text-lg font-bold"></p>
+                <p id="jsonSubtitulo" class="text-sm text-slate-400"></p>
+                <p id="jsonGenero" class="text-sm text-slate-300"></p>
+                <p id="jsonDetalle" class="text-sm text-slate-300"></p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap gap-3">
+            <button type="button" onclick="generarJSON()" class="bg-green-700 hover:bg-green-600 transition px-5 py-3 rounded-lg font-semibold">Generar JSON</button>
+            <button type="button" onclick="copiarJSON()" class="bg-slate-700 hover:bg-slate-600 transition px-5 py-3 rounded-lg font-semibold">📋 Copiar JSON</button>
+            <button type="button" onclick="descargarJSON()" class="bg-indigo-700 hover:bg-indigo-600 transition px-5 py-3 rounded-lg font-semibold">⬇️ Descargar archivo .json</button>
+        </div>
+
+        <textarea id="jsonSalida" readonly spellcheck="false" placeholder="Aquí aparecerá el JSON generado..." class="w-full min-h-[520px] p-5 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
+    </div>
+
+    <div
+        id="jsonResultados"
+        class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
+    </div>
+
+
+</div>
+
 <script>
 
 function cambiarGenerador(tab) {
@@ -1200,7 +1299,9 @@ function cambiarGenerador(tab) {
                     ? "carrusel"
                     : tab === "top10"
                         ? "top10"
-                        : "swiper"
+                        : tab === "json"
+                            ? "json"
+                            : "swiper"
         )
     );
 
@@ -1235,6 +1336,408 @@ function cambiarGenerador(tab) {
 
 
 <script src="generador_pro.js"></script>
+<script>
+/*
+ * GENERADOR JSON TMDB
+ * Archivo independiente: no modifica las funciones de generador_pro.js
+ * Utiliza la constante API_KEY que ya declara generador_pro.js.
+ */
+
+(() => {
+    "use strict";
+
+    let jsonItemSeleccionado = null;
+    let jsonTipoSeleccionado = "movie";
+    let jsonObjetoGenerado = null;
+
+    const JSON_IMAGE_BASE = "https://image.tmdb.org/t/p/original";
+    const JSON_PLACEHOLDER = "https://via.placeholder.com/1280x720?text=Sin+Imagen";
+
+    function jsonElemento(id) {
+        return document.getElementById(id);
+    }
+
+    function jsonEscaparHTML(valor) {
+        return String(valor ?? "").replace(/[&<>"']/g, caracter => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            '"': "&quot;",
+            "'": "&#39;"
+        }[caracter]));
+    }
+
+    function jsonSlug(texto) {
+        return String(texto || "")
+            .toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9\s-]/g, "")
+            .trim()
+            .replace(/\s+/g, "-")
+            .replace(/-+/g, "-");
+    }
+
+    function jsonAnio(fecha) {
+        return fecha && /^\d{4}/.test(fecha) ? fecha.slice(0, 4) : "";
+    }
+
+    function jsonObtenerTitulo(item, tipo) {
+        return tipo === "movie"
+            ? (item.title || item.name || "")
+            : (item.name || item.title || "");
+    }
+
+    function jsonImagenBackdrop(item, imagenes) {
+        const fondos = Array.isArray(imagenes?.backdrops) ? imagenes.backdrops : [];
+
+        // Prioridad: imagen con texto en español; si no existe, inglés.
+        // Después se aceptan imágenes sin idioma y, como último recurso, cualquiera.
+        const fondoEspanol = fondos.find(x => x.iso_639_1 === "es" && x.file_path);
+        const fondoIngles = fondos.find(x => x.iso_639_1 === "en" && x.file_path);
+        const fondoSinIdioma = fondos.find(x => x.iso_639_1 === null && x.file_path);
+        const fondoCualquiera = fondos.find(x => x.file_path);
+
+        const ruta = fondoEspanol?.file_path
+            || fondoIngles?.file_path
+            || fondoSinIdioma?.file_path
+            || fondoCualquiera?.file_path
+            || item.backdrop_path
+            || item.poster_path;
+
+        return ruta ? `${JSON_IMAGE_BASE}${ruta}` : JSON_PLACEHOLDER;
+    }
+
+    function jsonObtenerClasificacion(detalles, tipo) {
+        if (tipo === "movie") {
+            const listas = detalles.release_dates?.results || [];
+            const mx = listas.find(x => x.iso_3166_1 === "MX");
+            const us = listas.find(x => x.iso_3166_1 === "US");
+            const elegida = mx || us || listas.find(x => (x.release_dates || []).some(y => y.certification));
+            const fechas = elegida?.release_dates || [];
+            const clasificacion = fechas.find(x => x.certification)?.certification;
+            return jsonNormalizarClasificacion(clasificacion);
+        }
+
+        const listas = detalles.content_ratings?.results || [];
+        const mx = listas.find(x => x.iso_3166_1 === "MX");
+        const us = listas.find(x => x.iso_3166_1 === "US");
+        const elegida = mx || us || listas.find(x => x.rating);
+        return jsonNormalizarClasificacion(elegida?.rating);
+    }
+
+    function jsonNormalizarClasificacion(valor) {
+        if (!valor) return "";
+        const limpio = String(valor).trim().toUpperCase();
+
+        const equivalencias = {
+            "G": "AA",
+            "TV-Y": "AA",
+            "TV-G": "AA",
+            "PG": "7+",
+            "TV-PG": "7+",
+            "A": "7+",
+            "AA": "AA",
+            "PG-13": "13+",
+            "TV-14": "13+",
+            "B": "13+",
+            "B15": "15+",
+            "R": "18+",
+            "TV-MA": "18+",
+            "C": "18+",
+            "NC-17": "D",
+            "18": "18+",
+            "16": "16+",
+            "13": "13+",
+            "12": "12+",
+            "7": "7+"
+        };
+
+        if (equivalencias[limpio]) return equivalencias[limpio];
+        if (/^\d{1,2}\+$/.test(limpio)) return limpio;
+        if (/^\d{1,2}$/.test(limpio)) return `${limpio}+`;
+        return limpio;
+    }
+
+    function jsonTituloCapitalizado(texto) {
+        return String(texto || "").toLocaleLowerCase("es-MX").replace(/(^|[\s-])([\p{L}\p{N}])/gu, (coincidencia, separador, letra) => separador + letra.toLocaleUpperCase("es-MX"));
+    }
+
+    function jsonCrearTitulosOcultos(titulo, original, anio) {
+        const lista = [];
+        const agregar = valor => {
+            const texto = String(valor || "").trim();
+            // Se comparan respetando mayúsculas para conservar cada variante.
+            if (texto && !lista.includes(texto)) lista.push(texto);
+        };
+
+        [titulo, original, String(titulo || "").toLocaleLowerCase("es-MX"), jsonTituloCapitalizado(titulo),
+         String(original || "").toLocaleLowerCase("es-MX"), jsonTituloCapitalizado(original)].forEach(agregar);
+
+        if (anio) {
+            agregar(`${titulo} ${anio}`);
+            agregar(`${titulo} (${anio})`);
+            agregar(`${original} ${anio}`);
+            agregar(`${String(titulo || "").toLocaleLowerCase("es-MX")} ${anio}`);
+            agregar(`${jsonTituloCapitalizado(titulo)} ${anio}`);
+        }
+
+        agregar(`${titulo} película`);
+        agregar(`${String(titulo || "").toLocaleLowerCase("es-MX")} película`);
+        agregar(`${jsonTituloCapitalizado(titulo)} película`);
+        agregar(`${titulo} español latino`);
+        agregar(`${titulo} película completa`);
+        agregar(`${titulo} online`);
+
+        return lista;
+    }
+
+    async function jsonPedir(url) {
+        const respuesta = await fetch(url);
+        if (!respuesta.ok) {
+            throw new Error(`TMDB respondió con el código ${respuesta.status}.`);
+        }
+        return respuesta.json();
+    }
+
+    window.buscarJSON = async function buscarJSON() {
+        const query = jsonElemento("jsonBusqueda").value.trim();
+        const tipo = jsonElemento("jsonTipo").value;
+        const resultados = jsonElemento("jsonResultados");
+        const estado = jsonElemento("jsonEstado");
+
+        resultados.innerHTML = "";
+        jsonElemento("jsonSeleccion").classList.add("hidden");
+        jsonElemento("jsonSalida").value = "";
+        jsonItemSeleccionado = null;
+        jsonObjetoGenerado = null;
+        jsonTipoSeleccionado = tipo;
+
+        if (!query) {
+            estado.textContent = "Escribe el nombre de una película o serie.";
+            return;
+        }
+
+        estado.textContent = "Buscando en TMDB...";
+
+        try {
+            const url = `https://api.themoviedb.org/3/search/${tipo}?query=${encodeURIComponent(query)}&include_adult=false&language=es-MX&page=1&api_key=${API_KEY}`;
+            const data = await jsonPedir(url);
+            const items = (data.results || []).filter(item => item.id);
+
+            if (!items.length) {
+                estado.textContent = "No se encontraron resultados. Prueba con otro nombre.";
+                return;
+            }
+
+            estado.textContent = `Se encontraron ${items.length} resultados. Selecciona el correcto.`;
+
+            items.forEach(item => {
+                const titulo = jsonObtenerTitulo(item, tipo);
+                const fecha = tipo === "movie" ? item.release_date : item.first_air_date;
+                const anio = jsonAnio(fecha);
+                const poster = item.poster_path
+                    ? `https://image.tmdb.org/t/p/w342${item.poster_path}`
+                    : JSON_PLACEHOLDER;
+
+                const tarjeta = document.createElement("button");
+                tarjeta.type = "button";
+                tarjeta.className = "text-left bg-slate-900 rounded-xl p-2 border border-slate-700 hover:border-blue-500 transition";
+                tarjeta.innerHTML = `
+                    <img src="${jsonEscaparHTML(poster)}"
+                         alt="${jsonEscaparHTML(titulo)}"
+                         class="w-full aspect-[2/3] object-cover rounded-lg bg-slate-800"
+                         loading="lazy">
+                    <span class="block text-sm font-semibold mt-2">${jsonEscaparHTML(titulo)}</span>
+                    <span class="block text-xs text-slate-400">${jsonEscaparHTML(anio || "Año no disponible")}</span>
+                `;
+                tarjeta.addEventListener("click", () => window.seleccionarJSON(item, tipo));
+                resultados.appendChild(tarjeta);
+            });
+        } catch (error) {
+            console.error("Error al buscar JSON en TMDB:", error);
+            estado.textContent = error.message || "No se pudo realizar la búsqueda.";
+        }
+    };
+
+    window.seleccionarJSON = async function seleccionarJSON(item, tipo) {
+        const estado = jsonElemento("jsonEstado");
+        const seleccion = jsonElemento("jsonSeleccion");
+
+        jsonItemSeleccionado = item;
+        jsonTipoSeleccionado = tipo;
+        jsonObjetoGenerado = null;
+        jsonElemento("jsonSalida").value = "";
+        // Al elegir un resultado, desaparecen las demás tarjetas.
+        jsonElemento("jsonResultados").innerHTML = "";
+        seleccion.classList.remove("hidden");
+        seleccion.scrollIntoView({ behavior: "smooth", block: "start" });
+        estado.textContent = "Obteniendo información completa e imagen horizontal...";
+
+        const titulo = jsonObtenerTitulo(item, tipo);
+        jsonElemento("jsonTitulo").textContent = titulo;
+        jsonElemento("jsonSubtitulo").textContent = "Cargando datos de TMDB...";
+        jsonElemento("jsonGenero").textContent = "";
+        jsonElemento("jsonDetalle").textContent = "";
+        jsonElemento("jsonImagen").src = item.backdrop_path
+            ? `${JSON_IMAGE_BASE}${item.backdrop_path}`
+            : (item.poster_path ? `${JSON_IMAGE_BASE}${item.poster_path}` : JSON_PLACEHOLDER);
+
+        try {
+            const base = `https://api.themoviedb.org/3/${tipo}/${item.id}`;
+            const extra = tipo === "movie" ? "release_dates" : "content_ratings";
+            const [detalles, imagenes] = await Promise.all([
+                jsonPedir(`${base}?api_key=${API_KEY}&language=es-MX&append_to_response=${extra}`),
+                jsonPedir(`${base}/images?api_key=${API_KEY}&include_image_language=es,en,null`)
+            ]);
+
+            jsonItemSeleccionado = { ...item, ...detalles, _imagenes: imagenes };
+            const imagen = jsonImagenBackdrop(jsonItemSeleccionado, imagenes);
+            jsonElemento("jsonImagen").src = imagen;
+            jsonElemento("jsonImagen").onerror = () => {
+                jsonElemento("jsonImagen").src = JSON_PLACEHOLDER;
+            };
+
+            const generos = (detalles.genres || []).map(g => g.name).filter(Boolean);
+            const fecha = tipo === "movie" ? detalles.release_date : detalles.first_air_date;
+            const anio = jsonAnio(fecha);
+            const clasificacion = jsonObtenerClasificacion(detalles, tipo);
+            const temporadas = tipo === "tv" && detalles.number_of_seasons
+                ? ` · ${detalles.number_of_seasons} ${detalles.number_of_seasons === 1 ? "Temporada" : "Temporadas"}`
+                : "";
+
+            jsonElemento("jsonSubtitulo").textContent =
+                `${tipo === "movie" ? "Película" : "Serie"} · ${anio || "Año no disponible"}`;
+            jsonElemento("jsonGenero").textContent =
+                `Géneros: ${generos.length ? generos.join(", ") : "No disponibles"}`;
+            jsonElemento("jsonDetalle").textContent =
+                `Clasificación: ${clasificacion || "No disponible"}${temporadas}`;
+
+            estado.textContent = "Información lista. Pulsa «Generar JSON».";
+        } catch (error) {
+            console.error("Error al cargar los detalles JSON:", error);
+            estado.textContent = error.message || "No se pudieron cargar todos los detalles.";
+            jsonElemento("jsonSubtitulo").textContent = "No se pudieron cargar los detalles completos.";
+        }
+    };
+
+    window.generarJSON = function generarJSON() {
+        if (!jsonItemSeleccionado) {
+            alert("Primero busca y selecciona una película o serie.");
+            return;
+        }
+
+        const item = jsonItemSeleccionado;
+        const tipo = jsonTipoSeleccionado;
+        const titulo = jsonObtenerTitulo(item, tipo);
+        const original = tipo === "movie"
+            ? (item.original_title || titulo)
+            : (item.original_name || titulo);
+        const fecha = tipo === "movie" ? item.release_date : item.first_air_date;
+        const anio = jsonAnio(fecha);
+        const clasificacion = jsonObtenerClasificacion(item, tipo);
+        const temporadas = tipo === "tv" && item.number_of_seasons
+            ? ` · ${item.number_of_seasons} ${item.number_of_seasons === 1 ? "Temporada" : "Temporadas"}`
+            : "";
+        const detalles = [
+            clasificacion,
+            anio,
+            temporadas ? temporadas.replace(/^ · /, "") : ""
+        ].filter(Boolean).join(" · ");
+
+        const generos = (item.genres || []).map(g => g.name).filter(Boolean);
+        const imagen = jsonImagenBackdrop(item, item._imagenes);
+        const carpetaElegida = jsonElemento("jsonCarpeta").value;
+        const carpeta = carpetaElegida === "auto"
+            ? (tipo === "movie" ? "peliculas" : "series")
+            : carpetaElegida;
+        const slug = jsonSlug(titulo);
+        if (!slug) {
+            alert("No se pudo crear el ID a partir del título. Revisa el nombre del contenido.");
+            return;
+        }
+        const objeto = {
+            id: slug,
+            type: tipo,
+            genres: generos,
+            poster: imagen,
+            title: titulo,
+            originalTitle: original,
+            hiddenTitles: jsonCrearTitulosOcultos(titulo, original, anio),
+            details: detalles,
+            link: `${carpeta}/${slug}.html`
+        };
+
+        jsonObjetoGenerado = objeto;
+        jsonElemento("jsonSalida").value = JSON.stringify(objeto, null, 2);
+        jsonElemento("jsonEstado").textContent = "JSON generado correctamente.";
+    };
+
+    window.copiarJSON = async function copiarJSON() {
+        const salida = jsonElemento("jsonSalida");
+        if (!salida.value.trim()) {
+            alert("Primero genera el JSON.");
+            return;
+        }
+
+        try {
+            await navigator.clipboard.writeText(salida.value);
+            jsonElemento("jsonEstado").textContent = "JSON copiado al portapapeles.";
+        } catch (error) {
+            salida.focus();
+            salida.select();
+            const copiado = document.execCommand("copy");
+            jsonElemento("jsonEstado").textContent = copiado
+                ? "JSON copiado al portapapeles."
+                : "No se pudo copiar automáticamente. Selecciona y copia el texto.";
+        }
+    };
+})();
+
+
+// Descarga el objeto generado como un archivo JSON válido.
+window.descargarJSON = function descargarJSON() {
+    const salida = document.getElementById("jsonSalida");
+    const estado = document.getElementById("jsonEstado");
+
+    if (!salida || !salida.value.trim()) {
+        alert("Primero genera el JSON.");
+        return;
+    }
+
+    try {
+        // Comprueba que el contenido sea JSON válido antes de descargarlo.
+        const objeto = JSON.parse(salida.value);
+        const contenido = JSON.stringify(objeto, null, 2);
+        const blob = new Blob([contenido], {
+            type: "application/json;charset=utf-8"
+        });
+
+        const url = URL.createObjectURL(blob);
+        const enlace = document.createElement("a");
+        const titulo = objeto.title || objeto.originalTitle || "contenido";
+        const nombre = String(titulo)
+            .normalize("NFD")
+            .replace(/[\\u0300-\\u036f]/g, "")
+            .replace(/[^a-zA-Z0-9-_]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .toLowerCase() || "contenido";
+
+        enlace.href = url;
+        enlace.download = `${nombre}.json`;
+        document.body.appendChild(enlace);
+        enlace.click();
+        enlace.remove();
+
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (estado) estado.textContent = `Archivo ${nombre}.json descargado.`;
+    } catch (error) {
+        console.error("No se pudo descargar el JSON:", error);
+        if (estado) estado.textContent = "El contenido no es un JSON válido. Vuelve a generarlo.";
+    }
+};
+
+</script>
 <script src="swiper-generator.js"></script>
 
 </body>
