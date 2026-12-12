@@ -98,7 +98,7 @@ async function seleccionar(item, tipo) {
   imagenSeleccion.alt = item.title || item.name;
 
   document.getElementById('movieId').value = item.id;
-  document.getElementById('tipoSeleccion').value = tipo === 'movie' ? 'Película' : 'Serie';
+  document.getElementById('tipoSeleccion').value = tipo === 'movie' ? 'película' : 'serie';
 
   document.getElementById('temporadaBox').classList.add('hidden');
 }
@@ -995,7 +995,7 @@ async function generarCarrusel() {
             }
 
 
-            if (carpeta === "Peliculas/") {
+            if (carpeta === "peliculas/") {
 
                 filtroColeccion =
                     "&without_keywords=180547|849";
@@ -1748,7 +1748,7 @@ async function generarTop10() {
             }
 
 
-            if (carpeta === "Peliculas/") {
+            if (carpeta === "peliculas/") {
 
                 filtroColeccion =
                     "&without_keywords=180547|849";
