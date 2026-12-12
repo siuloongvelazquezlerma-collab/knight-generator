@@ -1189,7 +1189,7 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
     <div>
         <h2 class="text-2xl font-bold">Ordenar enlaces en la playlist</h2>
         <p class="text-sm text-slate-400 mt-1">
-            Pega primero la playlist sin enlaces o con enlaces vacíos. Los enlaces se identificarán por el número de temporada y episodio.
+            Pega primero la playlist sin enlaces o con enlaces vacíos. Se aceptan enlaces con S01E01, 1x01, T1E1, temporada/episodio o cualquier enlace sin nombre: los enlaces sin identificador se asignarán por el orden de los episodios.
         </p>
     </div>
 
@@ -1209,7 +1209,7 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
                 <textarea
                     id="playlistLatino"
                     spellcheck="false"
-                    placeholder="Pega aquí un enlace por línea...\nhttps://.../s01e01.mp4"
+                    placeholder="Un enlace por línea (S01E01, 1x01 o enlace arbitrario)...\nhttps://.../s01e01.mp4"
                     class="w-full min-h-[220px] p-4 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
             </div>
 
@@ -1879,7 +1879,7 @@ function playlistObtenerTemporadaYepisodio(episodio, temporadaPorContexto = null
     const codigo = `${episodio.hiddenCode || ""} ${episodio.episodeCode || ""} ${episodio.title || ""}`;
 
     const temporadaOculta = playlistExtraerNumero(codigo, /T(?:emporada)?\s*0*(\d+)/i);
-    const episodioOculto = playlistExtraerNumero(codigo, /(?:^|[^A-Z])E(?:pisodio)?\s*0*(\d+)/i);
+    const episodioOculto = playlistExtraerNumero(codigo, /(?:^|[^A-Z])(?:E(?:p(?:isode|isodio)?)?|episodio|episode)[^0-9]*0*(\d+)/i);
 
     return {
         temporada: temporadaOculta || temporadaPorContexto || null,
@@ -1888,18 +1888,39 @@ function playlistObtenerTemporadaYepisodio(episodio, temporadaPorContexto = null
 }
 
 function playlistExtraerTemporadaEpisodioEnlace(enlace) {
-    const texto = decodeURIComponent(String(enlace || ""));
+    let texto;
+    try {
+        texto = decodeURIComponent(String(enlace || "").replace(/\+/g, " "));
+    } catch (_) {
+        texto = String(enlace || "");
+    }
 
-    const completo = texto.match(/(?:s(?:eason)?[-_. ]*0*(\d+)[-_. ]*e(?:p)?[-_. ]*0*(\d+))|(?:t(?:emporada)?[-_. ]*0*(\d+)[-_. ]*e(?:pisodio)?[-_. ]*0*(\d+))/i);
+    const temporadaEpisodio = texto.match(
+        /(?:s(?:eason)?[-_. /]*0*(\d+)[-_. /]*(?:e(?:p(?:isode)?)?|x)[-_. /]*0*(\d+)|(?:t(?:emporada)?)[-_. /]*0*(\d+)[-_. /]*(?:e(?:p(?:isodio)?)?)[-_. /]*0*(\d+)|(?:temporada)[^0-9]*(\d+)[^0-9]*(?:episodio|capitulo)[^0-9]*(\d+))/i
+    );
 
-    if (completo) {
-        const temporada = Number(completo[1] || completo[3]);
-        const episodio = Number(completo[2] || completo[4]);
+    if (temporadaEpisodio) {
+        const temporada = Number(temporadaEpisodio[1] || temporadaEpisodio[3] || temporadaEpisodio[5]);
+        const episodio = Number(temporadaEpisodio[2] || temporadaEpisodio[4] || temporadaEpisodio[6]);
         if (temporada && episodio) return { temporada, episodio };
     }
 
-    const carpetaTemporada = texto.match(/s(?:eason)?0*(\d+)/i);
-    const nombreEpisodio = texto.match(/(?:e(?:p)?|episodio)[_. -]*0*(\d+)/i);
+    const formatoX = texto.match(/(?:^|[^0-9])(\d+)x0*(\d+)(?:[^0-9]|$)/i);
+    if (formatoX) {
+        const temporada = Number(formatoX[1]);
+        const episodio = Number(formatoX[2]);
+        if (temporada && episodio) return { temporada, episodio };
+    }
+
+    const parametros = texto.match(/(?:[?&](?:season|temporada)[_=]0*(\d+).*?[?&](?:episode|episodio|ep)[_=]0*(\d+))/i);
+    if (parametros) return { temporada: Number(parametros[1]), episodio: Number(parametros[2]) };
+
+    const carpetaTemporada = texto.match(/(?:s(?:eason)?|t(?:emporada)?)[^0-9]*0*(\d+)/i);
+    const nombreEpisodio = texto.match(/(?:e(?:p(?:isode|isodio)?)?|episodio|episode|capitulo)[^0-9]*0*(\d+)/i);
+
+    if (!carpetaTemporada && !nombreEpisodio) {
+        return { temporada: null, episodio: null };
+    }
 
     return {
         temporada: carpetaTemporada ? Number(carpetaTemporada[1]) : null,
@@ -1907,8 +1928,9 @@ function playlistExtraerTemporadaEpisodioEnlace(enlace) {
     };
 }
 
-function playlistCrearMapaEnlaces(texto) {
+function playlistCrearMapaEnlaces(texto, temporadaPredeterminada = null) {
     const mapa = new Map();
+    mapa.sinIdentificador = [];
 
     String(texto || "")
         .split(/\r?\n/)
@@ -1923,6 +1945,10 @@ function playlistCrearMapaEnlaces(texto) {
 
             if (identificador.temporada && identificador.episodio) {
                 mapa.set(`${identificador.temporada}-${identificador.episodio}`, enlace);
+            } else if (identificador.episodio && temporadaPredeterminada) {
+                mapa.set(`${temporadaPredeterminada}-${identificador.episodio}`, enlace);
+            } else {
+                mapa.sinIdentificador.push(enlace);
             }
         });
 
@@ -1964,34 +1990,27 @@ function playlistExtraerBloqueEquilibrado(texto) {
 
     for (let i = inicio; i < texto.length; i++) {
         const caracter = texto[i];
-
         if (dentroTexto) {
             if (escape) escape = false;
             else if (caracter === "\\") escape = true;
             else if (caracter === '"') dentroTexto = false;
             continue;
         }
-
-        if (caracter === '"') {
-            dentroTexto = true;
-        } else if (caracter === apertura) {
-            nivel++;
-        } else if (caracter === cierre) {
+        if (caracter === '"') dentroTexto = true;
+        else if (caracter === apertura) nivel++;
+        else if (caracter === cierre) {
             nivel--;
             if (nivel === 0) return texto.slice(inicio, i + 1);
         }
     }
-
     return "";
 }
 
 function playlistPrepararDatos(texto, temporadaPredeterminada) {
     let limpio = playlistLimpiarFormatoJS(texto);
-
     const candidatos = [limpio];
     const bloque = playlistExtraerBloqueEquilibrado(limpio);
     if (bloque) candidatos.push(bloque);
-
     if (!/^\s*[\[{]/.test(limpio)) candidatos.push(`[${limpio}]`);
 
     let datos = null;
@@ -2001,21 +2020,11 @@ function playlistPrepararDatos(texto, temporadaPredeterminada) {
             break;
         } catch (_) {}
     }
+    if (datos === null) throw new Error("No se pudo leer la estructura JSON.");
+    if (!Array.isArray(datos)) datos = [datos];
 
-    if (datos === null) {
-        throw new Error("No se pudo leer la estructura JSON.");
-    }
-
-    if (!Array.isArray(datos)) {
-        datos = [datos];
-    }
-
-    if (datos.length === 1 && datos[0] && Array.isArray(datos[0].episodes)) {
-        return datos;
-    }
-
-    const contieneTemporadas = datos.some(bloque => bloque && Array.isArray(bloque.episodes));
-    if (contieneTemporadas) return datos;
+    if (datos.length === 1 && datos[0] && Array.isArray(datos[0].episodes)) return datos;
+    if (datos.some(bloqueDato => bloqueDato && Array.isArray(bloqueDato.episodes))) return datos;
 
     return [{
         season: `Temporada ${temporadaPredeterminada || 1}`,
@@ -2030,7 +2039,6 @@ window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
     const temporadaPredeterminada = Number(document.getElementById("playlistTemporada").value) || null;
     const estado = document.getElementById("playlistEstado");
     const salida = document.getElementById("playlistSalida");
-
     const rangoEdad = document.getElementById("playlistEdad").value.trim();
     const anio = document.getElementById("playlistAnio").value.trim();
 
@@ -2052,11 +2060,22 @@ window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
         return;
     }
 
-    const mapaLatino = playlistCrearMapaEnlaces(enlacesLatino);
-    const mapaSub = playlistCrearMapaEnlaces(enlacesSub);
+    const mapaLatino = playlistCrearMapaEnlaces(enlacesLatino, temporadaPredeterminada);
+    const mapaSub = playlistCrearMapaEnlaces(enlacesSub, temporadaPredeterminada);
 
     let latinoEncontrados = 0;
     let subEncontrados = 0;
+    let indiceLatinoSinIdentificador = 0;
+    let indiceSubSinIdentificador = 0;
+    let indiceGlobalEpisodio = 0;
+
+    const resolverEnlace = (mapa, clave, contadorObjeto) => {
+        if (mapa.has(clave)) return { enlace: mapa.get(clave), contador: contadorObjeto.valor };
+        if (contadorObjeto.valor < mapa.sinIdentificador.length) {
+            return { enlace: mapa.sinIdentificador[contadorObjeto.valor++], contador: contadorObjeto.valor };
+        }
+        return { enlace: null, contador: contadorObjeto.valor };
+    };
 
     const playlistOrdenada = playlist.map((bloque, indiceBloque) => {
         const temporadaContexto = playlistExtraerNumero(bloque.season, /(\d+)/);
@@ -2067,6 +2086,7 @@ window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
             return {
                 ...bloque,
                 episodes: bloque.episodes.map((episodio, indiceEpisodio) => {
+                    indiceGlobalEpisodio++;
                     const posicion = playlistObtenerTemporadaYepisodio(episodio, temporadaNumero, indiceEpisodio + 1);
                     if (!posicion.temporada || !posicion.episodio) {
                         return playlistActualizarMeta(episodio, rangoEdad, anio);
@@ -2075,14 +2095,21 @@ window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
                     const clave = `${posicion.temporada}-${posicion.episodio}`;
                     const episodioResultado = playlistActualizarMeta({ ...episodio }, rangoEdad, anio);
 
-                    if (mapaLatino.has(clave)) {
-                        episodioResultado.videos = { ...(episodio.videos || {}), latino: mapaLatino.get(clave) };
-                        episodioResultado.downloadUrl = mapaLatino.get(clave);
+                    const contadorLatino = { valor: indiceLatinoSinIdentificador };
+                    const resultadoLatino = resolverEnlace(mapaLatino, clave, contadorLatino);
+                    indiceLatinoSinIdentificador = contadorLatino.valor;
+                    if (resultadoLatino.enlace) {
+                        episodioResultado.videos = { ...(episodio.videos || {}), latino: resultadoLatino.enlace };
+                        episodioResultado.downloadUrl = resultadoLatino.enlace;
                         latinoEncontrados++;
                     }
 
-                    if (mapaSub.has(clave)) {
-                        episodioResultado.videos = { ...(episodioResultado.videos || episodio.videos || {}), sub: mapaSub.get(clave) };
+                    const contadorSub = { valor: indiceSubSinIdentificador };
+                    const resultadoSub = resolverEnlace(mapaSub, clave, contadorSub);
+                    indiceSubSinIdentificador = contadorSub.valor;
+                    if (resultadoSub.enlace) {
+                        episodioResultado.videos = { ...(episodioResultado.videos || episodio.videos || {}), sub: resultadoSub.enlace };
+                        if (!episodioResultado.downloadUrl) episodioResultado.downloadUrl = resultadoSub.enlace;
                         subEncontrados++;
                     }
 
@@ -2092,10 +2119,11 @@ window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
         }
 
         if (bloque && typeof bloque === "object") {
+            indiceGlobalEpisodio++;
             const posicion = playlistObtenerTemporadaYepisodio(
                 bloque,
                 temporadaPredeterminada || temporadaContexto || 1,
-                indiceBloque + 1
+                indiceGlobalEpisodio
             );
 
             if (!posicion.temporada || !posicion.episodio) {
@@ -2105,14 +2133,21 @@ window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
             const clave = `${posicion.temporada}-${posicion.episodio}`;
             const episodioResultado = playlistActualizarMeta({ ...bloque }, rangoEdad, anio);
 
-            if (mapaLatino.has(clave)) {
-                episodioResultado.videos = { ...(bloque.videos || {}), latino: mapaLatino.get(clave) };
-                episodioResultado.downloadUrl = mapaLatino.get(clave);
+            const contadorLatino = { valor: indiceLatinoSinIdentificador };
+            const resultadoLatino = resolverEnlace(mapaLatino, clave, contadorLatino);
+            indiceLatinoSinIdentificador = contadorLatino.valor;
+            if (resultadoLatino.enlace) {
+                episodioResultado.videos = { ...(bloque.videos || {}), latino: resultadoLatino.enlace };
+                episodioResultado.downloadUrl = resultadoLatino.enlace;
                 latinoEncontrados++;
             }
 
-            if (mapaSub.has(clave)) {
-                episodioResultado.videos = { ...(episodioResultado.videos || bloque.videos || {}), sub: mapaSub.get(clave) };
+            const contadorSub = { valor: indiceSubSinIdentificador };
+            const resultadoSub = resolverEnlace(mapaSub, clave, contadorSub);
+            indiceSubSinIdentificador = contadorSub.valor;
+            if (resultadoSub.enlace) {
+                episodioResultado.videos = { ...(episodioResultado.videos || bloque.videos || {}), sub: resultadoSub.enlace };
+                if (!episodioResultado.downloadUrl) episodioResultado.downloadUrl = resultadoSub.enlace;
                 subEncontrados++;
             }
 
@@ -2156,7 +2191,7 @@ window.descargarPlaylistOrdenada = function descargarPlaylistOrdenada() {
         return;
     }
 
-    const blob = new Blob([salida.value], { type: "application/json;charset=utf-8" });
+    const blob = new Blob([salida.value], { type: "application/json;charset:text/json" });
     const url = URL.createObjectURL(blob);
     const enlace = document.createElement("a");
     enlace.href = url;
