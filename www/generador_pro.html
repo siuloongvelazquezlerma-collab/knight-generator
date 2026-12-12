@@ -73,6 +73,16 @@
 
         </button>
 
+        <button
+            type="button"
+            class="generator-tab"
+            data-tab="playlist"
+            onclick="cambiarGenerador('playlist')">
+
+            🔗 Playlist de enlaces
+
+        </button>
+
     </div>
 
 </div>
@@ -489,8 +499,6 @@ id="salida"
 readonly
 class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
     </div>
-  </div>
-
   </div>
 
   <!-- =========================================================
@@ -1170,6 +1178,122 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
 </div>
 
 <!-- =========================================================
+     ORDENADOR DE PLAYLIST Y ENLACES
+========================================================= -->
+
+<div
+    id="generador-playlist"
+    class="generator-section max-w-6xl mx-auto panel mt-8 space-y-5 hidden">
+
+    <div>
+        <h2 class="text-2xl font-bold">Ordenar enlaces en la playlist</h2>
+        <p class="text-sm text-slate-400 mt-1">
+            Pega primero la playlist sin enlaces o con enlaces vacíos. Los enlaces se identificarán por el número de temporada y episodio.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 gap-4">
+        <div>
+            <label for="playlistMetadata" class="block text-sm font-semibold mb-2">Playlist JSON (episodios o temporadas)</label>
+            <textarea
+                id="playlistMetadata"
+                spellcheck="false"
+                placeholder='Ejemplo: [{"title":"E1: Piloto","episodeCode":"T1 E1: Piloto","hiddenCode":"T1 E1","videos":{"latino":"","sub":""},"downloadUrl":"","thumbnail":"...","meta":"...","intro":{"start":0,"end":0}}]'
+                class="w-full min-h-[260px] p-4 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <label for="playlistLatino" class="block text-sm font-semibold mb-2">Enlaces LATINO</label>
+                <textarea
+                    id="playlistLatino"
+                    spellcheck="false"
+                    placeholder="Pega aquí un enlace por línea...\nhttps://.../s01e01.mp4"
+                    class="w-full min-h-[220px] p-4 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
+            </div>
+
+            <div>
+                <label for="playlistSub" class="block text-sm font-semibold mb-2">Enlaces SUB</label>
+                <textarea
+                    id="playlistSub"
+                    spellcheck="false"
+                    placeholder="Pega aquí un enlace por línea...\nhttps://.../s01e01_sub.mp4"
+                    class="w-full min-h-[220px] p-4 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div>
+            <label for="playlistTemporada" class="block text-sm font-semibold mb-2">Temporada predeterminada</label>
+            <input
+                id="playlistTemporada"
+                type="number"
+                value="1"
+                min="1"
+                class="w-full p-3 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                placeholder="1">
+            <p class="text-xs text-slate-500 mt-1">Solo se usa cuando la playlist corta no incluye T1, T2, season o hiddenCode.</p>
+        </div>
+
+        <div>
+            <label for="playlistEdad" class="block text-sm font-semibold mb-2">Rango de edad</label>
+            <input
+                id="playlistEdad"
+                type="text"
+                class="w-full p-3 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                placeholder="Ejemplo: 16+, 18+, B15 o NR">
+            <p class="text-xs text-slate-500 mt-1">Se aplica a todos los episodios si se completa.</p>
+        </div>
+
+        <div>
+            <label for="playlistAnio" class="block text-sm font-semibold mb-2">Año</label>
+            <input
+                id="playlistAnio"
+                type="text"
+                inputmode="numeric"
+                maxlength="4"
+                class="w-full p-3 rounded bg-slate-950 border border-slate-700 text-slate-100"
+                placeholder="Ejemplo: 2005">
+            <p class="text-xs text-slate-500 mt-1">Reemplaza el año actual o lo agrega al meta.</p>
+        </div>
+    </div>
+
+    <p id="playlistEstado" class="text-sm text-slate-400" aria-live="polite"></p>
+
+    <div class="flex flex-wrap gap-3">
+        <button
+            type="button"
+            onclick="ordenarPlaylistEnlaces()"
+            class="bg-green-700 hover:bg-green-600 transition px-5 py-3 rounded-lg font-semibold">
+            🔗 Ordenar enlaces
+        </button>
+
+        <button
+            type="button"
+            onclick="copiarPlaylistOrdenada()"
+            class="bg-slate-700 hover:bg-slate-600 transition px-5 py-3 rounded-lg font-semibold">
+            📋 Copiar playlist
+        </button>
+
+        <button
+            type="button"
+            onclick="descargarPlaylistOrdenada()"
+            class="bg-indigo-700 hover:bg-indigo-600 transition px-5 py-3 rounded-lg font-semibold">
+            ⬇️ Descargar JSON
+        </button>
+    </div>
+
+    <textarea
+        id="playlistSalida"
+        readonly
+        spellcheck="false"
+        placeholder="Aquí aparecerá la playlist con los enlaces acomodados..."
+        class="w-full min-h-[520px] p-5 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
+
+</div>
+
+<!-- =========================================================
      GENERADOR JSON DE PELÍCULAS Y SERIES (NUEVO / INDEPENDIENTE)
 ========================================================= -->
 
@@ -1301,7 +1425,9 @@ function cambiarGenerador(tab) {
                         ? "top10"
                         : tab === "json"
                             ? "json"
-                            : "swiper"
+                            : tab === "playlist"
+                                ? "playlist"
+                                : "swiper"
         )
     );
 
@@ -1737,6 +1863,333 @@ window.descargarJSON = function descargarJSON() {
     }
 };
 
+// =========================================================
+// ORDENADOR AUTOMÁTICO DE PLAYLIST
+// =========================================================
+
+let playlistOrdenadaGenerada = null;
+
+function playlistExtraerNumero(texto, patron) {
+    const coincidencia = String(texto || "").match(patron);
+    return coincidencia ? Number(coincidencia[1]) : null;
+}
+
+function playlistObtenerTemporadaYepisodio(episodio, temporadaPorContexto = null, episodioPorPosicion = null) {
+    const codigo = `${episodio.hiddenCode || ""} ${episodio.episodeCode || ""} ${episodio.title || ""}`;
+
+    const temporadaOculta = playlistExtraerNumero(codigo, /T(?:emporada)?\s*0*(\d+)/i);
+    const episodioOculto = playlistExtraerNumero(codigo, /(?:^|[^A-Z])E(?:pisodio)?\s*0*(\d+)/i);
+
+    return {
+        temporada: temporadaOculta || temporadaPorContexto || null,
+        episodio: episodioOculto || episodioPorPosicion || null
+    };
+}
+
+function playlistExtraerTemporadaEpisodioEnlace(enlace) {
+    const texto = decodeURIComponent(String(enlace || ""));
+
+    const completo = texto.match(/(?:s(?:eason)?[-_. ]*0*(\d+)[-_. ]*e(?:p)?[-_. ]*0*(\d+))|(?:t(?:emporada)?[-_. ]*0*(\d+)[-_. ]*e(?:pisodio)?[-_. ]*0*(\d+))/i);
+
+    if (completo) {
+        const temporada = Number(completo[1] || completo[3]);
+        const episodio = Number(completo[2] || completo[4]);
+        if (temporada && episodio) return { temporada, episodio };
+    }
+
+    const carpetaTemporada = texto.match(/s(?:eason)?0*(\d+)/i);
+    const nombreEpisodio = texto.match(/(?:e(?:p)?|episodio)[_. -]*0*(\d+)/i);
+
+    return {
+        temporada: carpetaTemporada ? Number(carpetaTemporada[1]) : null,
+        episodio: nombreEpisodio ? Number(nombreEpisodio[1]) : null
+    };
+}
+
+function playlistCrearMapaEnlaces(texto) {
+    const mapa = new Map();
+
+    String(texto || "")
+        .split(/\r?\n/)
+        .map(linea => linea.trim())
+        .filter(Boolean)
+        .forEach(linea => {
+            const coincidencia = linea.match(/https?:\/\/[^\s]+/i);
+            if (!coincidencia) return;
+
+            const enlace = coincidencia[0].replace(/[),;]+$/, "");
+            const identificador = playlistExtraerTemporadaEpisodioEnlace(enlace);
+
+            if (identificador.temporada && identificador.episodio) {
+                mapa.set(`${identificador.temporada}-${identificador.episodio}`, enlace);
+            }
+        });
+
+    return mapa;
+}
+
+function playlistLimpiarFormatoJS(texto) {
+    let limpio = String(texto || "")
+        .replace(/^\uFEFF/, "")
+        .replace(/\/\*[\s\S]*?\*\//g, "")
+        .replace(/^\s*\/\/.*$/gm, "")
+        .replace(/^\s*(?:window\.)?(?:let\s+|const\s+|var\s+)?(?:playlist|window\.playlist)\s*=\s*/i, "")
+        .replace(/^\s*window\.playlist\s*=\s*/i, "")
+        .replace(/^\s*playlist\s*=\s*/i, "")
+        .replace(/;\s*$/, "")
+        .trim();
+
+    limpio = limpio
+        .replace(/([{,]\s*)([A-Za-z_$][\w$]*)(\s*:)/g, '$1"$2"$3')
+        .replace(/,\s*([}\]])/g, "$1");
+
+    return limpio;
+}
+
+function playlistExtraerBloqueEquilibrado(texto) {
+    const inicioArray = texto.indexOf("[");
+    const inicioObjeto = texto.indexOf("{");
+    let inicio = inicioArray >= 0
+        ? (inicioObjeto >= 0 ? Math.min(inicioArray, inicioObjeto) : inicioArray)
+        : inicioObjeto;
+
+    if (inicio < 0) return "";
+
+    const apertura = texto[inicio];
+    const cierre = apertura === "[" ? "]" : "}";
+    let nivel = 0;
+    let dentroTexto = false;
+    let escape = false;
+
+    for (let i = inicio; i < texto.length; i++) {
+        const caracter = texto[i];
+
+        if (dentroTexto) {
+            if (escape) escape = false;
+            else if (caracter === "\\") escape = true;
+            else if (caracter === '"') dentroTexto = false;
+            continue;
+        }
+
+        if (caracter === '"') {
+            dentroTexto = true;
+        } else if (caracter === apertura) {
+            nivel++;
+        } else if (caracter === cierre) {
+            nivel--;
+            if (nivel === 0) return texto.slice(inicio, i + 1);
+        }
+    }
+
+    return "";
+}
+
+function playlistPrepararDatos(texto, temporadaPredeterminada) {
+    let limpio = playlistLimpiarFormatoJS(texto);
+
+    const candidatos = [limpio];
+    const bloque = playlistExtraerBloqueEquilibrado(limpio);
+    if (bloque) candidatos.push(bloque);
+
+    if (!/^\s*[\[{]/.test(limpio)) candidatos.push(`[${limpio}]`);
+
+    let datos = null;
+    for (const candidato of candidatos) {
+        try {
+            datos = JSON.parse(candidato);
+            break;
+        } catch (_) {}
+    }
+
+    if (datos === null) {
+        throw new Error("No se pudo leer la estructura JSON.");
+    }
+
+    if (!Array.isArray(datos)) {
+        datos = [datos];
+    }
+
+    if (datos.length === 1 && datos[0] && Array.isArray(datos[0].episodes)) {
+        return datos;
+    }
+
+    const contieneTemporadas = datos.some(bloque => bloque && Array.isArray(bloque.episodes));
+    if (contieneTemporadas) return datos;
+
+    return [{
+        season: `Temporada ${temporadaPredeterminada || 1}`,
+        episodes: datos
+    }];
+}
+
+window.ordenarPlaylistEnlaces = function ordenarPlaylistEnlaces() {
+    const metadata = document.getElementById("playlistMetadata").value.trim();
+    const enlacesLatino = document.getElementById("playlistLatino").value;
+    const enlacesSub = document.getElementById("playlistSub").value;
+    const temporadaPredeterminada = Number(document.getElementById("playlistTemporada").value) || null;
+    const estado = document.getElementById("playlistEstado");
+    const salida = document.getElementById("playlistSalida");
+
+    const rangoEdad = document.getElementById("playlistEdad").value.trim();
+    const anio = document.getElementById("playlistAnio").value.trim();
+
+    if (!metadata) {
+        estado.textContent = "Pega primero la playlist o la lista de episodios.";
+        return;
+    }
+
+    let playlist;
+    try {
+        playlist = playlistPrepararDatos(metadata, temporadaPredeterminada);
+    } catch (error) {
+        estado.textContent = "No se pudo leer la playlist. Pega el arreglo completo, una temporada con episodes o una lista corta de episodios.";
+        return;
+    }
+
+    if (!Array.isArray(playlist) || !playlist.length) {
+        estado.textContent = "La playlist no contiene ningún episodio.";
+        return;
+    }
+
+    const mapaLatino = playlistCrearMapaEnlaces(enlacesLatino);
+    const mapaSub = playlistCrearMapaEnlaces(enlacesSub);
+
+    let latinoEncontrados = 0;
+    let subEncontrados = 0;
+
+    const playlistOrdenada = playlist.map((bloque, indiceBloque) => {
+        const temporadaContexto = playlistExtraerNumero(bloque.season, /(\d+)/);
+
+        if (bloque && Array.isArray(bloque.episodes)) {
+            const temporadaNumero = temporadaContexto || temporadaPredeterminada || (indiceBloque + 1);
+
+            return {
+                ...bloque,
+                episodes: bloque.episodes.map((episodio, indiceEpisodio) => {
+                    const posicion = playlistObtenerTemporadaYepisodio(episodio, temporadaNumero, indiceEpisodio + 1);
+                    if (!posicion.temporada || !posicion.episodio) {
+                        return playlistActualizarMeta(episodio, rangoEdad, anio);
+                    }
+
+                    const clave = `${posicion.temporada}-${posicion.episodio}`;
+                    const episodioResultado = playlistActualizarMeta({ ...episodio }, rangoEdad, anio);
+
+                    if (mapaLatino.has(clave)) {
+                        episodioResultado.videos = { ...(episodio.videos || {}), latino: mapaLatino.get(clave) };
+                        episodioResultado.downloadUrl = mapaLatino.get(clave);
+                        latinoEncontrados++;
+                    }
+
+                    if (mapaSub.has(clave)) {
+                        episodioResultado.videos = { ...(episodioResultado.videos || episodio.videos || {}), sub: mapaSub.get(clave) };
+                        subEncontrados++;
+                    }
+
+                    return episodioResultado;
+                })
+            };
+        }
+
+        if (bloque && typeof bloque === "object") {
+            const posicion = playlistObtenerTemporadaYepisodio(
+                bloque,
+                temporadaPredeterminada || temporadaContexto || 1,
+                indiceBloque + 1
+            );
+
+            if (!posicion.temporada || !posicion.episodio) {
+                return playlistActualizarMeta(bloque, rangoEdad, anio);
+            }
+
+            const clave = `${posicion.temporada}-${posicion.episodio}`;
+            const episodioResultado = playlistActualizarMeta({ ...bloque }, rangoEdad, anio);
+
+            if (mapaLatino.has(clave)) {
+                episodioResultado.videos = { ...(bloque.videos || {}), latino: mapaLatino.get(clave) };
+                episodioResultado.downloadUrl = mapaLatino.get(clave);
+                latinoEncontrados++;
+            }
+
+            if (mapaSub.has(clave)) {
+                episodioResultado.videos = { ...(episodioResultado.videos || bloque.videos || {}), sub: mapaSub.get(clave) };
+                subEncontrados++;
+            }
+
+            return episodioResultado;
+        }
+
+        return bloque;
+    });
+
+    playlistOrdenadaGenerada = playlistOrdenada;
+    salida.value = JSON.stringify(playlistOrdenada, null, 2);
+    const ajustesMeta = [];
+    if (rangoEdad) ajustesMeta.push(`edad ${rangoEdad}`);
+    if (anio) ajustesMeta.push(`año ${anio}`);
+
+    estado.textContent = `Orden terminado: ${latinoEncontrados} enlace(s) latino y ${subEncontrados} enlace(s) sub acomodados${ajustesMeta.length ? ` · Meta actualizado: ${ajustesMeta.join(" · ")}` : ""}.`;
+};
+
+window.copiarPlaylistOrdenada = async function copiarPlaylistOrdenada() {
+    const salida = document.getElementById("playlistSalida");
+    if (!salida.value.trim()) {
+        alert("Primero pulsa «Ordenar enlaces».");
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(salida.value);
+        document.getElementById("playlistEstado").textContent = "Playlist copiada al portapapeles.";
+    } catch (error) {
+        salida.focus();
+        salida.select();
+        document.execCommand("copy");
+        document.getElementById("playlistEstado").textContent = "Playlist seleccionada para copiar.";
+    }
+};
+
+window.descargarPlaylistOrdenada = function descargarPlaylistOrdenada() {
+    const salida = document.getElementById("playlistSalida");
+    if (!salida.value.trim()) {
+        alert("Primero pulsa «Ordenar enlaces».");
+        return;
+    }
+
+    const blob = new Blob([salida.value], { type: "application/json;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = "playlist-ordenada.json";
+    document.body.appendChild(enlace);
+    enlace.click();
+    enlace.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+function playlistActualizarMeta(episodio, rangoEdad, anio) {
+    if (!rangoEdad && !anio) return episodio;
+
+    const resultado = { ...episodio };
+    const metaActual = String(resultado.meta || "").trim();
+    let partes = metaActual
+        ? metaActual.split("·").map(parte => parte.trim()).filter(Boolean)
+        : [];
+
+    if (rangoEdad) {
+        if (partes.length) partes[0] = rangoEdad;
+        else partes.unshift(rangoEdad);
+    }
+
+    if (anio) {
+        const indiceAnio = partes.findIndex(parte => /^\d{4}$/.test(parte));
+        if (indiceAnio >= 0) partes[indiceAnio] = anio;
+        else if (partes.length) partes.push(anio);
+        else partes.push(anio);
+    }
+
+    resultado.meta = partes.join(" · ");
+    return resultado;
+}
 </script>
 <script src="swiper-generator.js"></script>
 
