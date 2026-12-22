@@ -46,6 +46,16 @@
         <button
             type="button"
             class="generator-tab"
+            data-tab="sugerencias"
+            onclick="cambiarGenerador('sugerencias')">
+
+            ✨ Sugerencias TMDB
+
+        </button>
+
+        <button
+            type="button"
+            class="generator-tab"
             data-tab="top10"
             onclick="cambiarGenerador('top10')">
 
@@ -277,8 +287,8 @@ class="p-2 rounded bg-slate-800 border-slate-600">
 <option value="Doramas/">Doramas</option>
 <option value="Harry-Potter/">Harry Potter</option>
 <option value="Star-Wars/">Star Wars</option>
-<option value="peliculas/">Películas</option>
-<option value="series/">Series</option>
+<option value="peliculas/">peliculas</option>
+<option value="series/">series</option>
 
 </select>
 
@@ -1179,6 +1189,110 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
 </div>
 
 <!-- =========================================================
+     GENERADOR DE SUGERENCIAS TMDB
+========================================================= -->
+
+<div
+    id="generador-sugerencias"
+    class="generator-section max-w-6xl mx-auto panel mt-8 space-y-5 hidden">
+
+    <div>
+        <h2 class="text-2xl font-bold">Generador de sugerencias TMDB</h2>
+        <p class="text-sm text-slate-400 mt-1">
+            Busca un título o explora una categoría. El código se genera con el formato de sugerencias para películas o series.
+        </p>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <select id="suggestionTipo" class="p-2 rounded bg-slate-800 border-slate-600">
+            <option value="movie">Películas</option>
+            <option value="tv">Series</option>
+        </select>
+
+        <select id="suggestionModo" class="p-2 rounded bg-slate-800 border-slate-600" onchange="actualizarModoSugerencias()">
+            <option value="search">🔎 Buscar por nombre</option>
+            <option value="random">🔀 Explorar carpeta</option>
+        </select>
+
+        <input
+            id="suggestionBusqueda"
+            type="text"
+            placeholder="Buscar película o serie..."
+            class="p-2 rounded bg-slate-800 border-slate-600"
+            onkeydown="if(event.key==='Enter'){event.preventDefault(); buscarSugerenciasTMDB();}">
+
+        <select id="suggestionCarpeta" class="p-2 rounded bg-slate-800 border-slate-600">
+            <option value="">Raíz / misma carpeta</option>
+            <option value="DC/">DC</option>
+            <option value="Marvel/">Marvel</option>
+            <option value="Disney/">Disney</option>
+            <option value="Anime/">Anime</option>
+            <option value="Animacion/">Animación</option>
+            <option value="Doramas/">Doramas</option>
+            <option value="Harry-Potter/">Harry Potter</option>
+            <option value="Star-Wars/">Star Wars</option>
+            <option value="peliculas/">peliculas</option>
+            <option value="series/">series</option>
+        </select>
+
+        <select id="suggestionGenero" class="p-2 rounded bg-slate-800 border-slate-600">
+            <option value="28">Acción</option>
+            <option value="12">Aventura</option>
+            <option value="16">Animación</option>
+            <option value="35">Comedia</option>
+            <option value="80">Crimen</option>
+            <option value="99">Documental</option>
+            <option value="18">Drama</option>
+            <option value="10751">Familiar</option>
+            <option value="14">Fantasía</option>
+            <option value="36">Historia</option>
+            <option value="27">Terror</option>
+            <option value="10402">Música</option>
+            <option value="9648">Misterio</option>
+            <option value="10749">Romance</option>
+            <option value="878">Ciencia ficción</option>
+            <option value="10770">TV Movie</option>
+            <option value="53">Suspenso</option>
+            <option value="10752">Guerra</option>
+            <option value="37">Western</option>
+        </select>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3">
+        <label for="suggestionCantidad" class="text-sm">Cantidad:</label>
+        <input id="suggestionCantidad" type="number" value="10" min="1" max="20" class="w-24 p-2 rounded bg-slate-800 border-slate-600">
+        <button type="button" onclick="buscarSugerenciasTMDB()" class="bg-green-700 hover:bg-green-600 transition px-5 py-2 rounded-lg font-semibold">
+            Buscar en TMDB
+        </button>
+        <button type="button" onclick="seleccionarTodasSugerencias(true)" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg">
+            Seleccionar todo
+        </button>
+        <button type="button" onclick="seleccionarTodasSugerencias(false)" class="bg-slate-700 hover:bg-slate-600 px-4 py-2 rounded-lg">
+            Deseleccionar
+        </button>
+    </div>
+
+    <p id="suggestionEstado" class="text-sm text-slate-400" aria-live="polite"></p>
+    <div id="suggestionResultados" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3"></div>
+
+    <div class="flex flex-wrap gap-3 border-t border-slate-700 pt-4">
+        <button type="button" onclick="generarCodigoSugerencias()" class="bg-blue-700 hover:bg-blue-600 transition px-5 py-3 rounded-lg font-semibold">
+            ✨ Generar código de sugerencias
+        </button>
+        <button type="button" onclick="copiarCodigoSugerencias()" class="bg-slate-700 hover:bg-slate-600 transition px-5 py-3 rounded-lg font-semibold">
+            📋 Copiar código
+        </button>
+    </div>
+
+    <textarea
+        id="suggestionSalida"
+        readonly
+        spellcheck="false"
+        placeholder="Aquí aparecerá el código HTML de las sugerencias..."
+        class="w-full min-h-[420px] p-5 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
+</div>
+
+<!-- =========================================================
      ORDENADOR DE PLAYLIST Y ENLACES
 ========================================================= -->
 
@@ -1189,7 +1303,7 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
     <div>
         <h2 class="text-2xl font-bold">Ordenar enlaces en la playlist</h2>
         <p class="text-sm text-slate-400 mt-1">
-            Pega primero la playlist sin enlaces o con enlaces vacíos. Se aceptan enlaces con S01E01, 1x01, T1E1, temporada/episodio o cualquier enlace sin nombre: los enlaces sin identificador se asignarán por el orden de los episodios.
+            Pega primero la playlist sin enlaces o con enlaces vacíos. Se aceptan enlaces con S01E01, 1x01, T1E1, temporada/episodio y nombres como Another01.mp4 (el número al final del archivo indica el episodio). Los enlaces sin número se asignarán por el orden de los episodios.
         </p>
     </div>
 
@@ -1209,7 +1323,7 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
                 <textarea
                     id="playlistLatino"
                     spellcheck="false"
-                    placeholder="Un enlace por línea (S01E01, 1x01 o enlace arbitrario)...\nhttps://.../s01e01.mp4"
+                    placeholder="Un enlace por línea (S01E01, 1x01 o Another01.mp4)...\nhttps://.../Another01.mp4"
                     class="w-full min-h-[220px] p-4 bg-slate-950 border border-slate-700 rounded-lg resize-y font-mono text-sm"></textarea>
             </div>
 
@@ -1422,13 +1536,15 @@ function cambiarGenerador(tab) {
                 ? "plantillas"
                 : tab === "carrusel"
                     ? "carrusel"
-                    : tab === "top10"
-                        ? "top10"
-                        : tab === "json"
-                            ? "json"
-                            : tab === "playlist"
-                                ? "playlist"
-                                : "swiper"
+                    : tab === "sugerencias"
+                        ? "sugerencias"
+                        : tab === "top10"
+                            ? "top10"
+                            : tab === "json"
+                                ? "json"
+                                : tab === "playlist"
+                                    ? "playlist"
+                                    : "swiper"
         )
     );
 
@@ -1901,6 +2017,36 @@ function playlistExtraerTemporadaEpisodioEnlace(enlace) {
         .replace(/[_-]+/g, " ")
         .toLowerCase();
 
+    // Algunos servidores usan nombres como Another01.mp4 en vez de S01E01.
+    // Leer el número final del archivo antes de que el ID opaco de la URL se analice.
+    const rutaSinParametros = texto.split(/[?#]/, 1)[0];
+    let nombreArchivo = rutaSinParametros.split("/").pop() || "";
+    try {
+        nombreArchivo = decodeURIComponent(nombreArchivo);
+    } catch (_) {}
+    const numeroFinalArchivo = nombreArchivo.match(/(?:^|[^0-9])0*(\d+)(?:\.[a-z0-9]{1,8})?$/i);
+    const archivoConTemporadaYEpisodio = /(?:s(?:eason)?[-_. ]*0*\d+[-_. ]*(?:e(?:p(?:isode)?)?|x)[-_. ]*0*\d+|t(?:emporada)?[-_. ]*0*\d+[-_. ]*e(?:p(?:isodio)?)?[-_. ]*0*\d+|\d+x0*\d+|temporada.*(?:episodio|capitulo))/i.test(nombreArchivo);
+
+    if (numeroFinalArchivo && !archivoConTemporadaYEpisodio) {
+        const segmentosRuta = rutaSinParametros.split("/").slice(0, -1);
+        const carpetaTemporadaArchivo = segmentosRuta
+            .map(segmento => {
+                try {
+                    return decodeURIComponent(segmento);
+                } catch (_) {
+                    return segmento;
+                }
+            })
+            .reverse()
+            .map(segmento => segmento.match(/^\s*(?:season|temporada|s|t)[\s._-]*0*(\d+)\s*$/i))
+            .find(Boolean);
+
+        return {
+            temporada: carpetaTemporadaArchivo ? Number(carpetaTemporadaArchivo[1]) : null,
+            episodio: Number(numeroFinalArchivo[1])
+        };
+    }
+
     const temporadaEpisodioEspanol = textoNormalizado.match(
         /(?:temporada|season|s)[^0-9]*0*(\d+)[^0-9]*(?:capitulo|episodio|episode|ep|e)[^0-9]*0*(\d+)/i
     );
@@ -1931,7 +2077,7 @@ function playlistExtraerTemporadaEpisodioEnlace(enlace) {
     const parametros = texto.match(/(?:[?&](?:season|temporada)[_=]0*(\d+).*?[?&](?:episode|episodio|ep)[_=]0*(\d+))/i);
     if (parametros) return { temporada: Number(parametros[1]), episodio: Number(parametros[2]) };
 
-    const carpetaTemporada = texto.match(/(?:s(?:eason)?|t(?:emporada)?)[^0-9]*0*(\d+)/i);
+    const carpetaTemporada = texto.match(/(?:^|[\/\s._-])(?:s(?:eason)?|t(?:emporada)?)[\s._-]*0*(\d+)(?=$|[\/\s._-])/i);
     const nombreEpisodio = textoNormalizado.match(/(?:e(?:p(?:isode|isodio)?)?|episodio|episode|capitulo)[^0-9]*0*(\d+)/i);
 
     if (!carpetaTemporada && !nombreEpisodio) {

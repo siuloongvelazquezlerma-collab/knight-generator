@@ -2564,3 +2564,197 @@ document
         "input",
         renderizarTop10
     );
+
+
+// ======================================================
+// GENERADOR DE SUGERENCIAS PARA PELÍCULAS Y SERIES
+// ======================================================
+
+let suggestionResultadosActuales = [];
+
+window.actualizarModoSugerencias = function actualizarModoSugerencias() {
+    const modo = document.getElementById("suggestionModo").value;
+    const busqueda = document.getElementById("suggestionBusqueda");
+    const genero = document.getElementById("suggestionGenero");
+
+    busqueda.disabled = modo !== "search";
+    busqueda.classList.toggle("opacity-50", modo !== "search");
+    genero.disabled = modo !== "random";
+    genero.classList.toggle("opacity-50", modo !== "random");
+};
+
+window.seleccionarTodasSugerencias = function seleccionarTodasSugerencias(seleccionar) {
+    document
+        .querySelectorAll("#suggestionResultados .suggestionCheck")
+        .forEach(check => { check.checked = seleccionar; });
+};
+
+function suggestionCrearUrlDiscover(tipo, carpeta, genero) {
+    const generosTV = {
+        "28": "10759", "12": "10759", "16": "16", "35": "35",
+        "80": "80", "99": "99", "18": "18", "10751": "10751",
+        "14": "10765", "36": "99", "27": "9648", "10402": "10764",
+        "9648": "9648", "10749": "18", "878": "10765", "10770": "10764",
+        "53": "9648", "10752": "10768", "37": "37"
+    };
+    let filtro = "";
+    let generoFinal = tipo === "tv" ? (generosTV[genero] || genero) : genero;
+
+    if (carpeta === "Marvel/") {
+        filtro = tipo === "movie" ? "&with_keywords=180547" : "&with_companies=420";
+    } else if (carpeta === "DC/") {
+        filtro = tipo === "movie" ? "&with_companies=9993" : "&with_networks=71|3186";
+    } else if (carpeta === "Disney/") {
+        filtro = tipo === "movie" ? "&with_companies=2" : "&with_networks=2739";
+    } else if (carpeta === "Harry-Potter/" && tipo === "movie") {
+        filtro = "&with_keywords=818";
+    } else if (carpeta === "Star-Wars/") {
+        filtro = tipo === "movie" ? "&with_companies=1" : "&with_networks=2739";
+    } else if (carpeta === "Anime/") {
+        filtro = "&with_original_language=ja";
+    } else if (carpeta === "Doramas/") {
+        filtro = "&with_original_language=ko";
+    } else if (carpeta === "Animacion/") {
+        generoFinal = tipo === "tv" ? "16" : "16";
+    }
+
+    const pagina = Math.floor(Math.random() * 10) + 1;
+    return `https://api.themoviedb.org/3/discover/${tipo}?api_key=${API_KEY}&language=es-MX&sort_by=popularity.desc&with_genres=${encodeURIComponent(generoFinal)}${filtro}&page=${pagina}`;
+}
+
+window.buscarSugerenciasTMDB = async function buscarSugerenciasTMDB() {
+    const tipo = document.getElementById("suggestionTipo").value;
+    const modo = document.getElementById("suggestionModo").value;
+    const query = document.getElementById("suggestionBusqueda").value.trim();
+    const carpeta = document.getElementById("suggestionCarpeta").value;
+    const genero = document.getElementById("suggestionGenero").value;
+    const cantidadSolicitada = Number.parseInt(document.getElementById("suggestionCantidad").value, 10) || 10;
+    const cantidad = Math.max(1, Math.min(20, cantidadSolicitada));
+    const resultados = document.getElementById("suggestionResultados");
+    const estado = document.getElementById("suggestionEstado");
+    const salida = document.getElementById("suggestionSalida");
+
+    resultados.innerHTML = "";
+    salida.value = "";
+    suggestionResultadosActuales = [];
+
+    if (modo === "search" && !query) {
+        estado.textContent = "Escribe el nombre de una película o serie para buscar.";
+        return;
+    }
+
+    estado.textContent = "Consultando TMDB...";
+
+    try {
+        const url = modo === "search"
+            ? `https://api.themoviedb.org/3/search/${tipo}?api_key=${API_KEY}&language=es-MX&include_adult=false&page=1&query=${encodeURIComponent(query)}`
+            : suggestionCrearUrlDiscover(tipo, carpeta, genero);
+        const respuesta = await fetch(url);
+        if (!respuesta.ok) throw new Error(`TMDB respondió con el código ${respuesta.status}.`);
+
+        const data = await respuesta.json();
+        const items = (data.results || [])
+            .filter(item => item && item.id && item.poster_path)
+            .slice(0, cantidad);
+
+        if (!items.length) {
+            estado.textContent = "No se encontraron resultados con imagen. Prueba otra búsqueda o carpeta.";
+            return;
+        }
+
+        suggestionResultadosActuales = items;
+        items.forEach(item => {
+            const titulo = item.title || item.name || "Sin título";
+            const fecha = tipo === "movie" ? item.release_date : item.first_air_date;
+            const anio = fecha ? fecha.slice(0, 4) : "Año no disponible";
+            const poster = `https://image.tmdb.org/t/p/w342${item.poster_path}`;
+            const tarjeta = document.createElement("label");
+            tarjeta.className = "cursor-pointer bg-slate-900 rounded-xl p-2 border border-slate-700 hover:border-blue-500 transition";
+            tarjeta.innerHTML = `
+                <input type="checkbox" class="suggestionCheck" data-tmdb-id="${Number(item.id)}" checked>
+                <img src="${escapeHTML(poster)}" alt="${escapeHTML(titulo)}" class="w-full aspect-[2/3] object-cover rounded-lg bg-slate-800 mt-2" loading="lazy">
+                <span class="block text-sm font-semibold mt-2">${escapeHTML(titulo)}</span>
+                <span class="block text-xs text-slate-400">${escapeHTML(anio)}</span>
+            `;
+            resultados.appendChild(tarjeta);
+        });
+
+        estado.textContent = `Se encontraron ${items.length} títulos. Deja marcados los que quieras incluir y genera el bloque HTML.`;
+    } catch (error) {
+        console.error("Error al buscar sugerencias en TMDB:", error);
+        estado.textContent = error.message || "No se pudo consultar TMDB.";
+    }
+};
+
+window.generarCodigoSugerencias = function generarCodigoSugerencias() {
+    const tipo = document.getElementById("suggestionTipo").value;
+    const carpeta = document.getElementById("suggestionCarpeta").value;
+    const estado = document.getElementById("suggestionEstado");
+    const salida = document.getElementById("suggestionSalida");
+    const seleccionados = new Set(
+        Array.from(document.querySelectorAll("#suggestionResultados .suggestionCheck:checked"))
+            .map(check => Number(check.dataset.tmdbId))
+    );
+    const items = suggestionResultadosActuales.filter(item => seleccionados.has(Number(item.id)));
+
+    if (!items.length) {
+        estado.textContent = "Marca al menos un resultado de TMDB para generar sugerencias.";
+        salida.value = "";
+        return;
+    }
+
+    const bloques = items.map(item => {
+        const titulo = escapeHTML(item.title || item.name || "Sin título");
+        const slug = generarSlug(item.title || item.name || "contenido");
+        const href = escapeHTML(`${carpeta}${slug}.html`);
+
+        if (tipo === "tv") {
+            const imagen = escapeHTML(`https://image.tmdb.org/t/p/w300${item.poster_path}`);
+            return `<div class="suggested-item">
+        <a href="${href}">
+          <img src="${imagen}" alt="${titulo}" oncontextmenu="return false" draggable="false">
+        </a>
+        <div class="suggested-info">
+          <div class="title">${titulo}</div>
+          <div class="meta-row">
+            <span class="meta">Dob | Lat</span>
+          </div>
+        </div>
+      </div>`;
+        }
+
+        const imagen = escapeHTML(`https://image.tmdb.org/t/p/original${item.poster_path}`);
+        return `<a href="${href}" class="sugerencia-item">
+            <img src="${imagen}" alt="${titulo}">
+            <p class="sugerencia-titulo">${titulo}</p>
+            <p class="sugerencia-sub">Dob | Lat</p>
+          </a>`;
+    });
+
+    salida.value = bloques.join("\n\n");
+    estado.textContent = `Código generado: ${items.length} sugerencia(s) para ${tipo === "tv" ? "series" : "películas"}.`;
+};
+
+window.copiarCodigoSugerencias = async function copiarCodigoSugerencias() {
+    const salida = document.getElementById("suggestionSalida");
+    const estado = document.getElementById("suggestionEstado");
+    if (!salida.value.trim()) {
+        estado.textContent = "Primero genera el código de sugerencias.";
+        return;
+    }
+
+    try {
+        await navigator.clipboard.writeText(salida.value);
+        estado.textContent = "Código de sugerencias copiado al portapapeles.";
+    } catch (error) {
+        salida.focus();
+        salida.select();
+        const copiado = document.execCommand("copy");
+        estado.textContent = copiado
+            ? "Código de sugerencias copiado al portapapeles."
+            : "No se pudo copiar automáticamente. Selecciona y copia el código.";
+    }
+};
+
+document.getElementById("suggestionModo")?.addEventListener("change", actualizarModoSugerencias);
+actualizarModoSugerencias();
