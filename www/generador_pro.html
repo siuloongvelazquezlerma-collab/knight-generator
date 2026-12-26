@@ -1303,7 +1303,7 @@ class="w-full mt-4 h-[700px] p-5 bg-slate-950 border border-slate-700 rounded-lg
     <div>
         <h2 class="text-2xl font-bold">Ordenar enlaces en la playlist</h2>
         <p class="text-sm text-slate-400 mt-1">
-            Pega primero la playlist sin enlaces o con enlaces vacíos. Se aceptan enlaces con S01E01, 1x01, T1E1, temporada/episodio y nombres como Another01.mp4 (el número al final del archivo indica el episodio). Los enlaces sin número se asignarán por el orden de los episodios.
+            Pega primero la playlist sin enlaces o con enlaces vacíos. Se acepta S01E01, 1x01, T1E1 y nombres como «Lucifer Temporada 3 Capítulo 01.mp4» o «Serie Temporada 3 Episodio 1.mp4»: el ordenador ignora el nombre de la serie y usa el número después de Capítulo/Episodio. También acepta Another01.mp4 (número al final del archivo). Los enlaces sin número se asignarán por el orden de los episodios.
         </p>
     </div>
 
@@ -2004,90 +2004,64 @@ function playlistObtenerTemporadaYepisodio(episodio, temporadaPorContexto = null
 }
 
 function playlistExtraerTemporadaEpisodioEnlace(enlace) {
-    let texto;
+    let ruta;
     try {
-        texto = decodeURIComponent(String(enlace || "").replace(/\+/g, " "));
-    } catch (_) {
-        texto = String(enlace || "");
-    }
-
-    const textoNormalizado = texto
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[_-]+/g, " ")
-        .toLowerCase();
-
-    // Algunos servidores usan nombres como Another01.mp4 en vez de S01E01.
-    // Leer el número final del archivo antes de que el ID opaco de la URL se analice.
-    const rutaSinParametros = texto.split(/[?#]/, 1)[0];
-    let nombreArchivo = rutaSinParametros.split("/").pop() || "";
-    try {
-        nombreArchivo = decodeURIComponent(nombreArchivo);
-    } catch (_) {}
-    const numeroFinalArchivo = nombreArchivo.match(/(?:^|[^0-9])0*(\d+)(?:\.[a-z0-9]{1,8})?$/i);
-    const archivoConTemporadaYEpisodio = /(?:s(?:eason)?[-_. ]*0*\d+[-_. ]*(?:e(?:p(?:isode)?)?|x)[-_. ]*0*\d+|t(?:emporada)?[-_. ]*0*\d+[-_. ]*e(?:p(?:isodio)?)?[-_. ]*0*\d+|\d+x0*\d+|temporada.*(?:episodio|capitulo))/i.test(nombreArchivo);
-
-    if (numeroFinalArchivo && !archivoConTemporadaYEpisodio) {
-        const segmentosRuta = rutaSinParametros.split("/").slice(0, -1);
-        const carpetaTemporadaArchivo = segmentosRuta
+        ruta = new URL(String(enlace || "")).pathname
+            .split("/")
             .map(segmento => {
                 try {
-                    return decodeURIComponent(segmento);
+                    return decodeURIComponent(segmento.replace(/\+/g, " "));
                 } catch (_) {
                     return segmento;
                 }
             })
-            .reverse()
-            .map(segmento => segmento.match(/^\s*(?:season|temporada|s|t)[\s._-]*0*(\d+)\s*$/i))
-            .find(Boolean);
-
-        return {
-            temporada: carpetaTemporadaArchivo ? Number(carpetaTemporadaArchivo[1]) : null,
-            episodio: Number(numeroFinalArchivo[1])
-        };
+            .join("/");
+    } catch (_) {
+        ruta = String(enlace || "").split(/[?#]/, 1)[0];
+        try {
+            ruta = decodeURIComponent(ruta.replace(/\+/g, " "));
+        } catch (_) {}
     }
 
-    const temporadaEpisodioEspanol = textoNormalizado.match(
-        /(?:temporada|season|s)[^0-9]*0*(\d+)[^0-9]*(?:capitulo|episodio|episode|ep|e)[^0-9]*0*(\d+)/i
+    const textoNormalizado = ruta
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[_-]+/g, " ")
+        .toLowerCase();
+    // Prioriza los códigos convencionales cuando existen en la ruta.
+    const codigoTemporadaEpisodio = textoNormalizado.match(
+        /(?:\bs\s*0*(\d+)\s*e\s*0*(\d+)\b|\bt\s*0*(\d+)\s*e\s*0*(\d+)\b|\b(\d+)\s*x\s*0*(\d+)\b)/i
     );
-    if (temporadaEpisodioEspanol) {
-        return {
-            temporada: Number(temporadaEpisodioEspanol[1]),
-            episodio: Number(temporadaEpisodioEspanol[2])
-        };
-    }
-
-    const temporadaEpisodio = texto.match(
-        /(?:s(?:eason)?[-_. /]*0*(\d+)[-_. /]*(?:e(?:p(?:isode)?)?|x)[-_. /]*0*(\d+)|(?:t(?:emporada)?)[-_. /]*0*(\d+)[-_. /]*(?:e(?:p(?:isodio)?)?)[-_. /]*0*(\d+)|(?:temporada)[^0-9]*(\d+)[^0-9]*(?:episodio|capitulo)[^0-9]*(\d+))/i
-    );
-
-    if (temporadaEpisodio) {
-        const temporada = Number(temporadaEpisodio[1] || temporadaEpisodio[3] || temporadaEpisodio[5]);
-        const episodio = Number(temporadaEpisodio[2] || temporadaEpisodio[4] || temporadaEpisodio[6]);
+    if (codigoTemporadaEpisodio) {
+        const temporada = Number(codigoTemporadaEpisodio[1] || codigoTemporadaEpisodio[3] || codigoTemporadaEpisodio[5]);
+        const episodio = Number(codigoTemporadaEpisodio[2] || codigoTemporadaEpisodio[4] || codigoTemporadaEpisodio[6]);
         if (temporada && episodio) return { temporada, episodio };
     }
 
-    const formatoX = texto.match(/(?:^|[^0-9])(\d+)x0*(\d+)(?:[^0-9]|$)/i);
-    if (formatoX) {
-        const temporada = Number(formatoX[1]);
-        const episodio = Number(formatoX[2]);
-        if (temporada && episodio) return { temporada, episodio };
+    // El título de la serie no importa: se toma el primer número que sigue
+    // explícitamente a «Capítulo», «Episodio» o sus equivalentes en inglés.
+    const nombreEpisodio = textoNormalizado.match(
+        /\b(?:capitulo|episodio|episode|ep)\s*[:.#-]*\s*0*(\d+)\b/i
+    );
+    const temporadaExplicita = textoNormalizado.match(
+        /\b(?:temporada|season)\s*[:.#-]*\s*0*(\d+)\b/i
+    );
+    const temporadaCorta = textoNormalizado.match(/(?:^|[\s/])(?:s|t)\s*0*(\d+)\b/i);
+    const temporada = temporadaExplicita
+        ? Number(temporadaExplicita[1])
+        : (temporadaCorta ? Number(temporadaCorta[1]) : null);
+
+    if (nombreEpisodio) {
+        return { temporada, episodio: Number(nombreEpisodio[1]) };
     }
 
-    const parametros = texto.match(/(?:[?&](?:season|temporada)[_=]0*(\d+).*?[?&](?:episode|episodio|ep)[_=]0*(\d+))/i);
-    if (parametros) return { temporada: Number(parametros[1]), episodio: Number(parametros[2]) };
+    // Respaldo para enlaces sin la palabra «Capítulo/Episodio» pero con
+    // un número al final del nombre de archivo, como Another01.mp4.
+    const nombreArchivo = textoNormalizado.split("/").pop() || "";
+    const numeroFinalArchivo = nombreArchivo.match(/(?:^|[^0-9])0*(\d+)(?:\.[a-z0-9]{1,8})?$/i);
+    if (numeroFinalArchivo) return { temporada, episodio: Number(numeroFinalArchivo[1]) };
 
-    const carpetaTemporada = texto.match(/(?:^|[\/\s._-])(?:s(?:eason)?|t(?:emporada)?)[\s._-]*0*(\d+)(?=$|[\/\s._-])/i);
-    const nombreEpisodio = textoNormalizado.match(/(?:e(?:p(?:isode|isodio)?)?|episodio|episode|capitulo)[^0-9]*0*(\d+)/i);
-
-    if (!carpetaTemporada && !nombreEpisodio) {
-        return { temporada: null, episodio: null };
-    }
-
-    return {
-        temporada: carpetaTemporada ? Number(carpetaTemporada[1]) : null,
-        episodio: nombreEpisodio ? Number(nombreEpisodio[1]) : null
-    };
+    return { temporada, episodio: null };
 }
 
 function playlistCrearMapaEnlaces(texto, temporadaPredeterminada = null) {
